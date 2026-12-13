@@ -127,6 +127,37 @@ export default function HomeScreen() {
           <Text style={styles.motivationArrow}>✦</Text>
         </View>
 
+        {/* DAILY STUDY CHALLENGE */}
+        <TouchableOpacity
+          style={styles.challengeCard}
+          onPress={() => router.push("/challenge")}
+          activeOpacity={0.85}
+        >
+          <View style={styles.challengeTop}>
+            <View style={styles.challengeIcon}>
+              <Text style={{ fontSize: 28 }}>⚡</Text>
+            </View>
+
+            <View style={styles.challengeBadge}>
+              <Text style={styles.challengeBadgeText}>AI DAILY CHALLENGE</Text>
+            </View>
+          </View>
+
+          <Text style={styles.challengeTitle}>
+            Ready for today's challenge?
+          </Text>
+
+          <Text style={styles.challengeDescription}>
+            Get 5 fresh AI-generated questions every day, earn points and build
+            your study streak.
+          </Text>
+
+          <View style={styles.challengeButton}>
+            <Text style={styles.challengeButtonText}>Start Challenge</Text>
+            <Text style={styles.challengeButtonArrow}>→</Text>
+          </View>
+        </TouchableOpacity>
+
         {/* AI ASSISTANT */}
         <TouchableOpacity
           style={styles.aiCard}
@@ -417,6 +448,70 @@ const styles = StyleSheet.create({
     color: "#60A5FA",
     fontSize: 21,
     marginLeft: 7,
+  },
+  challengeCard: {
+    backgroundColor: "#173E70",
+    borderRadius: 23,
+    padding: 20,
+    marginBottom: 28,
+    borderWidth: 1,
+    borderColor: "#3978B8",
+  },
+  challengeTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 17,
+  },
+  challengeIcon: {
+    width: 53,
+    height: 53,
+    borderRadius: 17,
+    backgroundColor: "#24558D",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  challengeBadge: {
+    backgroundColor: "#102D51",
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  challengeBadgeText: {
+    color: "#BFDBFE",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
+  challengeTitle: {
+    color: "#FFFFFF",
+    fontSize: 21,
+    fontWeight: "900",
+  },
+  challengeDescription: {
+    color: "#C8DDF6",
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 9,
+    marginBottom: 18,
+  },
+  challengeButton: {
+    backgroundColor: "#FFFFFF",
+    padding: 14,
+    borderRadius: 13,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  challengeButtonText: {
+    color: "#173E70",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  challengeButtonArrow: {
+    color: "#173E70",
+    fontSize: 20,
+    fontWeight: "900",
   },
   aiCard: {
     backgroundColor: "#164E9B",

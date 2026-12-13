@@ -28,6 +28,10 @@ export default function Layout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="pro" />
         <Stack.Screen name="progress" />
+        <Stack.Screen name="explainer" />
+        <Stack.Screen name="challenge" />
+        <Stack.Screen name="timer" />
+        <Stack.Screen name="planner" />
       </Stack>
     </>
   );
