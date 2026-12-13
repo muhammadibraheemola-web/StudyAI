@@ -1,3 +1,4 @@
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -10,6 +11,41 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
+type ToolCardProps = {
+  emoji: string;
+  title: string;
+  description: string;
+  color: string;
+  route: string;
+};
+
+function ToolCard({
+  emoji,
+  title,
+  description,
+  color,
+  route,
+}: ToolCardProps) {
+  return (
+    <TouchableOpacity
+      style={styles.toolCard}
+      activeOpacity={0.75}
+      onPress={() => router.push(route as never)}
+    >
+      <View style={[styles.toolIcon, { backgroundColor: color }]}>
+        <Text style={styles.toolEmoji}>{emoji}</Text>
+      </View>
+
+      <Text style={styles.toolTitle}>{title}</Text>
+      <Text style={styles.toolDescription}>{description}</Text>
+
+      <View style={styles.toolArrow}>
+        <Text style={styles.arrowText}>↗</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
 
 export default function HomeScreen() {
   const [checkingStartup, setCheckingStartup] = useState(true);
@@ -41,12 +77,7 @@ export default function HomeScreen() {
       <View style={styles.loadingScreen}>
         <Text style={styles.loadingLogo}>✦</Text>
         <Text style={styles.loadingTitle}>StudyAI</Text>
-
-        <ActivityIndicator
-          size="small"
-          color="#38BDF8"
-          style={styles.loadingIndicator}
-        />
+        <ActivityIndicator color="#D6B45C" style={{ marginTop: 20 }} />
       </View>
     );
   }
@@ -58,17 +89,29 @@ export default function HomeScreen() {
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
+        {/* CHRISTMAS DECORATION */}
+        <View style={styles.snowDecoration}>
+          <Text style={styles.snowText}>❄</Text>
+          <Text style={styles.christmasDecorationText}>
+            ✨ CHRISTMAS EDITION 2026 ✨
+          </Text>
+          <Text style={styles.snowText}>❄</Text>
+        </View>
+
         {/* HEADER */}
         <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={styles.greeting}>WELCOME BACK 👋</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.greeting}>
+              MERRY CHRISTMAS! 🎄
+            </Text>
 
             <View style={styles.logoRow}>
-              <View style={styles.logoDot}>
-                <Text style={styles.logoDotText}>✦</Text>
+              <View style={styles.logoIcon}>
+                <Text style={styles.logoStar}>✦</Text>
               </View>
 
               <Text style={styles.logo}>StudyAI</Text>
+              <Text style={styles.logoSnow}>❄</Text>
             </View>
 
             <Text style={styles.subtitle}>
@@ -78,52 +121,69 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             style={styles.settingsButton}
-            activeOpacity={0.75}
             onPress={() => router.push("/settings")}
+            activeOpacity={0.75}
           >
             <Text style={styles.settingsIcon}>⚙️</Text>
           </TouchableOpacity>
         </View>
 
-        {/* PRO BUTTON */}
-        <TouchableOpacity
-          style={styles.proBanner}
-          activeOpacity={0.85}
-          onPress={() => router.push("/pro")}
-        >
-          <View style={styles.proIcon}>
-            <Text style={styles.proEmoji}>⭐</Text>
+        {/* CHRISTMAS WELCOME CARD */}
+        <View style={styles.welcomeCard}>
+          <View style={styles.welcomeTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.welcomeSmall}>
+                🎁 SEASON'S GREETINGS
+              </Text>
+
+              <Text style={styles.welcomeTitle}>
+                Merry Christmas,{"\n"}Learner!
+              </Text>
+
+              <Text style={styles.welcomeDescription}>
+                Celebrate the season and keep growing.
+                Every new thing you learn is a gift to yourself.
+              </Text>
+            </View>
+
+            <Text style={styles.welcomeEmoji}>🎅</Text>
           </View>
 
-          <View style={styles.proContent}>
-            <Text style={styles.proTitle}>StudyAI Pro</Text>
-
-            <Text style={styles.proText}>
-              Unlock more powerful study tools
+          <View style={styles.motivationLine}>
+            <Text style={styles.motivationText}>
+              ⭐ Learn • Grow • Shine this Christmas
             </Text>
           </View>
+        </View>
 
-          <View style={styles.proArrowBox}>
-            <Text style={styles.proArrow}>→</Text>
+        {/* CHRISTMAS MESSAGE STRIP */}
+        <View style={styles.christmasStrip}>
+          <Text style={styles.stripEmoji}>🎄</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.stripTitle}>
+              A season of learning!
+            </Text>
+            <Text style={styles.stripDescription}>
+              Make every study session count.
+            </Text>
           </View>
-        </TouchableOpacity>
+          <Text style={styles.stripEmoji}>🎁</Text>
+        </View>
 
-        {/* AI HERO */}
+        {/* AI ASSISTANT */}
         <TouchableOpacity
           style={styles.aiCard}
-          activeOpacity={0.88}
           onPress={() => router.push("/ai")}
+          activeOpacity={0.85}
         >
-          <View style={styles.aiTopRow}>
-            <View style={styles.aiIconBox}>
+          <View style={styles.aiHeader}>
+            <View style={styles.aiIcon}>
               <Text style={styles.aiEmoji}>🤖</Text>
             </View>
 
             <View style={styles.aiBadge}>
-              <View style={styles.onlineDot} />
-
               <Text style={styles.aiBadgeText}>
-                AI READY
+                AI ASSISTANT
               </Text>
             </View>
           </View>
@@ -131,224 +191,142 @@ export default function HomeScreen() {
           <Text style={styles.aiTitle}>Ask StudyAI</Text>
 
           <Text style={styles.aiDescription}>
-            Ask questions, understand difficult topics, and get help with
-            your studies.
+            Stuck on a difficult topic? Ask questions and get
+            explanations to help you understand.
           </Text>
 
-          <View style={styles.aiAction}>
-            <Text style={styles.aiActionText}>
-              Start learning
-            </Text>
-
-            <Text style={styles.aiArrow}>→</Text>
+          <View style={styles.aiButton}>
+            <Text style={styles.aiButtonText}>Start learning</Text>
+            <Text style={styles.aiButtonArrow}>→</Text>
           </View>
         </TouchableOpacity>
 
-        {/* SECTION TITLE */}
+        {/* STUDY TOOLS */}
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>
-              Study Tools
+              Your Study Tools
             </Text>
-
             <Text style={styles.sectionSubtitle}>
-              Everything you need to learn smarter
+              Everything you need in one place.
             </Text>
           </View>
 
-          <View style={styles.sectionLine} />
+          <Text style={styles.sectionEmoji}>📚</Text>
         </View>
 
         {/* TOOL GRID */}
         <View style={styles.grid}>
-          {/* NOTES */}
-          <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push("/notes")}
-          >
-            <View
-              style={[
-                styles.iconBox,
-                styles.notesIcon,
-              ]}
-            >
-              <Text style={styles.emoji}>📝</Text>
-            </View>
+          <ToolCard
+            emoji="📝"
+            title="Study Notes"
+            description="Write and organize notes"
+            color="#174C3A"
+            route="/notes"
+          />
 
-            <Text style={styles.cardTitle}>
-              Study Notes
-            </Text>
+          <ToolCard
+            emoji="🧠"
+            title="Quiz Me"
+            description="Test your knowledge"
+            color="#49336E"
+            route="/quiz"
+          />
 
-            <Text style={styles.cardDescription}>
-              Create and organize your notes
-            </Text>
+          <ToolCard
+            emoji="🃏"
+            title="Flashcards"
+            description="Practice what you learn"
+            color="#75501F"
+            route="/flashcards"
+          />
 
-            <Text style={styles.cardArrow}>↗</Text>
-          </TouchableOpacity>
+          <ToolCard
+            emoji="📷"
+            title="Homework"
+            description="Scan and understand questions"
+            color="#17513D"
+            route="/scan"
+          />
 
-          {/* QUIZ */}
-          <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push("/quiz")}
-          >
-            <View
-              style={[
-                styles.iconBox,
-                styles.quizIcon,
-              ]}
-            >
-              <Text style={styles.emoji}>🧠</Text>
-            </View>
+          <ToolCard
+            emoji="🧮"
+            title="Calculator"
+            description="Solve maths problems"
+            color="#20563C"
+            route="/calculator"
+          />
 
-            <Text style={styles.cardTitle}>
-              Quiz Me
-            </Text>
+          <ToolCard
+            emoji="📊"
+            title="Progress"
+            description="Track your activities"
+            color="#174766"
+            route="/progress"
+          />
 
-            <Text style={styles.cardDescription}>
-              Test your knowledge
-            </Text>
+          <ToolCard
+            emoji="⏱️"
+            title="Focus Timer"
+            description="Focus and manage study time"
+            color="#17634A"
+            route="/timer"
+          />
 
-            <Text style={styles.cardArrow}>↗</Text>
-          </TouchableOpacity>
-
-          {/* FLASHCARDS */}
-          <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push("/flashcards")}
-          >
-            <View
-              style={[
-                styles.iconBox,
-                styles.flashcardIcon,
-              ]}
-            >
-              <Text style={styles.emoji}>🃏</Text>
-            </View>
-
-            <Text style={styles.cardTitle}>
-              Flashcards
-            </Text>
-
-            <Text style={styles.cardDescription}>
-              Remember things faster
-            </Text>
-
-            <Text style={styles.cardArrow}>↗</Text>
-          </TouchableOpacity>
-
-          {/* HOMEWORK */}
-          <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push("/scan")}
-          >
-            <View
-              style={[
-                styles.iconBox,
-                styles.scanIcon,
-              ]}
-            >
-              <Text style={styles.emoji}>📷</Text>
-            </View>
-
-            <Text style={styles.cardTitle}>
-              Homework
-            </Text>
-
-            <Text style={styles.cardDescription}>
-              Get help with homework
-            </Text>
-
-            <Text style={styles.cardArrow}>↗</Text>
-          </TouchableOpacity>
-
-          {/* CALCULATOR */}
-          <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push("/calculator")}
-          >
-            <View
-              style={[
-                styles.iconBox,
-                styles.calculatorIcon,
-              ]}
-            >
-              <Text style={styles.emoji}>🧮</Text>
-            </View>
-
-            <Text style={styles.cardTitle}>
-              Calculator
-            </Text>
-
-            <Text style={styles.cardDescription}>
-              Solve math problems quickly
-            </Text>
-
-            <Text style={styles.cardArrow}>↗</Text>
-          </TouchableOpacity>
-
-          {/* PROGRESS */}
-          <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push("/progress")}
-          >
-            <View
-              style={[
-                styles.iconBox,
-                styles.progressIcon,
-              ]}
-            >
-              <Text style={styles.emoji}>📊</Text>
-            </View>
-
-            <Text style={styles.cardTitle}>
-              Progress
-            </Text>
-
-            <Text style={styles.cardDescription}>
-              Track your study activities
-            </Text>
-
-            <Text style={styles.cardArrow}>↗</Text>
-          </TouchableOpacity>
+          <ToolCard
+            emoji="📅"
+            title="Study Planner"
+            description="Organize tasks and deadlines"
+            color="#80512A"
+            route="/planner"
+          />
         </View>
 
-        {/* PROGRESS BANNER */}
-        <TouchableOpacity
-          style={styles.progressBanner}
-          activeOpacity={0.85}
-          onPress={() => router.push("/progress")}
-        >
-          <View style={styles.progressGlow}>
-            <Text style={styles.progressEmoji}>🚀</Text>
+        {/* MOTIVATION */}
+        <View style={styles.studyBanner}>
+          <View style={styles.studyBannerIcon}>
+            <Text style={styles.studyBannerEmoji}>🚀</Text>
           </View>
 
-          <View style={styles.progressContent}>
-            <Text style={styles.progressBannerTitle}>
-              Keep learning
+          <View style={styles.studyBannerContent}>
+            <Text style={styles.studyBannerTitle}>
+              Keep moving forward!
             </Text>
 
-            <Text style={styles.progressBannerText}>
-              Check your study progress and see how you're improving.
+            <Text style={styles.studyBannerDescription}>
+              Consistent learning helps you build confidence.
+              Make time for your studies today.
             </Text>
-          </View>
 
-          <View style={styles.bannerArrowBox}>
-            <Text style={styles.bannerArrow}>→</Text>
+            <TouchableOpacity
+              onPress={() => router.push("/progress")}
+              style={styles.progressLink}
+            >
+              <Text style={styles.progressLinkText}>
+                View my progress →
+              </Text>
+            </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        </View>
 
-        {/* FOOTER */}
-        <View style={styles.footerContainer}>
+        {/* CHRISTMAS FOOTER */}
+        <View style={styles.footer}>
           <View style={styles.footerLine} />
 
-          <Text style={styles.footer}>
+          <Text style={styles.footerDecor}>❄️ 🎄 ❄️</Text>
+
+          <Text style={styles.footerBrand}>✦ StudyAI</Text>
+
+          <Text style={styles.footerText}>
             Study smarter • Learn faster • Grow 🚀
+          </Text>
+
+          <Text style={styles.footerCopyright}>
+            Merry Christmas and happy learning!
+          </Text>
+
+          <Text style={styles.footerYear}>
+            CHRISTMAS EDITION 2026
           </Text>
         </View>
       </ScrollView>
@@ -359,437 +337,396 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   loadingScreen: {
     flex: 1,
-    backgroundColor: "#050B18",
+    backgroundColor: "#07130F",
     alignItems: "center",
     justifyContent: "center",
   },
-
   loadingLogo: {
-    color: "#38BDF8",
-    fontSize: 42,
+    color: "#D6B45C",
+    fontSize: 45,
     fontWeight: "900",
-    marginBottom: 5,
   },
-
   loadingTitle: {
     color: "#FFFFFF",
-    fontSize: 28,
+    fontSize: 29,
     fontWeight: "900",
   },
-
-  loadingIndicator: {
-    marginTop: 22,
-  },
-
   safeArea: {
     flex: 1,
-    backgroundColor: "#050B18",
+    backgroundColor: "#07130F",
   },
-
   screen: {
     flex: 1,
-    backgroundColor: "#050B18",
   },
-
   container: {
-    padding: 20,
-    paddingTop: 8,
-    paddingBottom: 45,
+    paddingHorizontal: 20,
+    paddingTop: 15,
+    paddingBottom: 40,
   },
-
+  snowDecoration: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 17,
+    gap: 12,
+  },
+  snowText: {
+    color: "#B9DCE8",
+    fontSize: 15,
+  },
+  christmasDecorationText: {
+    color: "#D6B45C",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+  },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 18,
+    justifyContent: "space-between",
+    marginBottom: 23,
   },
-
-  headerText: {
-    flex: 1,
-  },
-
   greeting: {
+    color: "#D6B45C",
     fontSize: 10,
     fontWeight: "900",
-    letterSpacing: 1.8,
-    color: "#38BDF8",
-    marginBottom: 6,
+    letterSpacing: 1.5,
+    marginBottom: 9,
   },
-
   logoRow: {
     flexDirection: "row",
     alignItems: "center",
   },
-
-  logoDot: {
-    width: 31,
-    height: 31,
-    borderRadius: 10,
-    backgroundColor: "#2563EB",
+  logoIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "#A92F35",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 9,
   },
-
-  logoDotText: {
+  logoStar: {
     color: "#FFFFFF",
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: "900",
   },
-
   logo: {
+    color: "#FFFFFF",
     fontSize: 30,
     fontWeight: "900",
-    color: "#FFFFFF",
-    letterSpacing: -0.8,
+    letterSpacing: -1,
   },
-
+  logoSnow: {
+    color: "#B9DCE8",
+    fontSize: 16,
+    marginLeft: 8,
+  },
   subtitle: {
+    color: "#A2B5A9",
     fontSize: 12,
-    color: "#7C8BA5",
-    marginTop: 6,
+    marginTop: 7,
   },
-
   settingsButton: {
-    width: 46,
-    height: 46,
+    width: 47,
+    height: 47,
     borderRadius: 16,
-    backgroundColor: "#0D1930",
+    backgroundColor: "#14291F",
+    borderWidth: 1,
+    borderColor: "#365442",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#1A3154",
-    marginLeft: 15,
+    marginLeft: 12,
   },
-
   settingsIcon: {
-    fontSize: 20,
+    fontSize: 21,
   },
-
-  proBanner: {
-    backgroundColor: "#101D38",
-    borderRadius: 20,
-    padding: 13,
-    marginBottom: 18,
+  welcomeCard: {
+    backgroundColor: "#183D2C",
+    borderWidth: 1,
+    borderColor: "#52734B",
+    borderRadius: 24,
+    padding: 20,
+    marginBottom: 14,
+  },
+  welcomeTop: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#294A78",
   },
-
-  proIcon: {
-    width: 45,
-    height: 45,
-    borderRadius: 15,
-    backgroundColor: "#1D3A68",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
+  welcomeSmall: {
+    color: "#E2C36F",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    marginBottom: 10,
   },
-
-  proEmoji: {
-    fontSize: 22,
-  },
-
-  proContent: {
-    flex: 1,
-  },
-
-  proTitle: {
+  welcomeTitle: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 27,
+    lineHeight: 34,
     fontWeight: "900",
-    marginBottom: 3,
   },
-
-  proText: {
-    color: "#8194B2",
+  welcomeDescription: {
+    color: "#D1E0D3",
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 9,
+    maxWidth: 220,
+  },
+  welcomeEmoji: {
+    fontSize: 54,
+    marginLeft: 5,
+  },
+  motivationLine: {
+    borderTopWidth: 1,
+    borderTopColor: "#42634B",
+    marginTop: 18,
+    paddingTop: 13,
+  },
+  motivationText: {
+    color: "#F0E5BD",
     fontSize: 11,
+    fontWeight: "700",
   },
-
-  proArrowBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "#18325A",
+  christmasStrip: {
+    backgroundColor: "#482127",
+    borderColor: "#814044",
+    borderWidth: 1,
+    borderRadius: 17,
+    padding: 13,
+    marginBottom: 22,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 10,
   },
-
-  proArrow: {
-    color: "#60A5FA",
-    fontSize: 19,
+  stripEmoji: {
+    fontSize: 24,
+  },
+  stripTitle: {
+    color: "#FFFFFF",
+    fontSize: 12,
     fontWeight: "900",
   },
-
-  aiCard: {
-    backgroundColor: "#1455D9",
-    borderRadius: 28,
-    padding: 22,
-    marginBottom: 30,
-    borderWidth: 1,
-    borderColor: "#3182FF",
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
-    elevation: 7,
+  stripDescription: {
+    color: "#E5C9C9",
+    fontSize: 10,
+    marginTop: 4,
   },
-
-  aiTopRow: {
+  aiCard: {
+    backgroundColor: "#1555A5",
+    borderRadius: 25,
+    padding: 21,
+    marginBottom: 29,
+    borderWidth: 1,
+    borderColor: "#4A91D5",
+    elevation: 5,
+  },
+  aiHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 15,
   },
-
-  aiIconBox: {
-    width: 54,
-    height: 54,
+  aiIcon: {
+    width: 52,
+    height: 52,
     borderRadius: 17,
-    backgroundColor: "#2563EB",
+    backgroundColor: "#3475B9",
     alignItems: "center",
     justifyContent: "center",
   },
-
   aiEmoji: {
-    fontSize: 30,
+    fontSize: 29,
   },
-
   aiBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#0B3D9C",
-    paddingHorizontal: 10,
+    backgroundColor: "#0B3970",
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 20,
   },
-
-  onlineDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#4ADE80",
-    marginRight: 6,
-  },
-
   aiBadgeText: {
     color: "#DBEAFE",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1,
   },
-
   aiTitle: {
     color: "#FFFFFF",
-    fontSize: 27,
+    fontSize: 25,
     fontWeight: "900",
-    marginBottom: 8,
   },
-
   aiDescription: {
     color: "#DCE9FF",
-    fontSize: 13,
+    fontSize: 12,
     lineHeight: 20,
-    marginBottom: 20,
+    marginTop: 7,
+    marginBottom: 17,
   },
-
-  aiAction: {
+  aiButton: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 15,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    borderRadius: 14,
+    padding: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-
-  aiActionText: {
-    color: "#1455D9",
+  aiButtonText: {
+    color: "#1555A5",
     fontWeight: "900",
-    fontSize: 14,
+    fontSize: 13,
   },
-
-  aiArrow: {
-    color: "#1455D9",
+  aiButtonArrow: {
+    color: "#1555A5",
     fontSize: 21,
     fontWeight: "900",
   },
-
   sectionHeader: {
-    marginBottom: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 17,
   },
-
   sectionTitle: {
+    color: "#FFFFFF",
     fontSize: 21,
     fontWeight: "900",
-    color: "#FFFFFF",
   },
-
   sectionSubtitle: {
-    fontSize: 12,
-    color: "#6F809C",
-    marginTop: 4,
+    color: "#A0B1A5",
+    fontSize: 11,
+    marginTop: 5,
   },
-
-  sectionLine: {
-    width: 42,
-    height: 3,
-    borderRadius: 3,
-    backgroundColor: "#38BDF8",
-    marginTop: 10,
+  sectionEmoji: {
+    fontSize: 27,
   },
-
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
   },
-
-  card: {
-    width: "48%",
-    backgroundColor: "#0B162B",
-    borderRadius: 22,
-    padding: 17,
-    minHeight: 170,
-    marginBottom: 14,
+  toolCard: {
+    width: "48.3%",
+    minHeight: 166,
+    backgroundColor: "#102319",
     borderWidth: 1,
-    borderColor: "#172B49",
+    borderColor: "#294A36",
+    borderRadius: 21,
+    padding: 15,
+    marginBottom: 13,
   },
-
-  iconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 17,
+  toolIcon: {
+    width: 49,
+    height: 49,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 15,
+    marginBottom: 14,
   },
-
-  notesIcon: {
-    backgroundColor: "#102F5C",
+  toolEmoji: {
+    fontSize: 24,
   },
-
-  quizIcon: {
-    backgroundColor: "#2A2054",
-  },
-
-  flashcardIcon: {
-    backgroundColor: "#49321B",
-  },
-
-  scanIcon: {
-    backgroundColor: "#123D31",
-  },
-
-  calculatorIcon: {
-    backgroundColor: "#1C4428",
-  },
-
-  progressIcon: {
-    backgroundColor: "#103D55",
-  },
-
-  emoji: {
-    fontSize: 25,
-  },
-
-  cardTitle: {
+  toolTitle: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
     marginBottom: 6,
   },
-
-  cardDescription: {
-    color: "#71819A",
-    fontSize: 11,
-    lineHeight: 17,
-    paddingRight: 8,
+  toolDescription: {
+    color: "#A1B3A6",
+    fontSize: 10,
+    lineHeight: 16,
+    paddingRight: 3,
   },
-
-  cardArrow: {
+  toolArrow: {
     position: "absolute",
-    right: 15,
-    bottom: 13,
-    color: "#38BDF8",
+    right: 13,
+    top: 14,
+  },
+  arrowText: {
+    color: "#D6B45C",
     fontSize: 17,
     fontWeight: "900",
   },
-
-  progressBanner: {
-    backgroundColor: "#0B162B",
-    borderRadius: 22,
-    padding: 16,
-    marginTop: 6,
-    flexDirection: "row",
-    alignItems: "center",
+  studyBanner: {
+    backgroundColor: "#142C20",
     borderWidth: 1,
-    borderColor: "#173455",
+    borderColor: "#365B40",
+    borderRadius: 22,
+    padding: 17,
+    marginTop: 9,
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
-
-  progressGlow: {
-    width: 51,
-    height: 51,
-    borderRadius: 17,
-    backgroundColor: "#102D50",
+  studyBannerIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: "#254A34",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 13,
+    marginRight: 12,
   },
-
-  progressEmoji: {
-    fontSize: 25,
+  studyBannerEmoji: {
+    fontSize: 24,
   },
-
-  progressContent: {
+  studyBannerContent: {
     flex: 1,
   },
-
-  progressBannerTitle: {
+  studyBannerTitle: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "900",
+    marginBottom: 6,
+  },
+  studyBannerDescription: {
+    color: "#A9BBAE",
+    fontSize: 11,
+    lineHeight: 18,
+  },
+  progressLink: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+  },
+  progressLinkText: {
+    color: "#E2C36F",
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  footer: {
+    alignItems: "center",
+    marginTop: 30,
+  },
+  footerLine: {
+    width: 45,
+    height: 3,
+    borderRadius: 3,
+    backgroundColor: "#A92F35",
+    marginBottom: 14,
+  },
+  footerDecor: {
+    fontSize: 19,
+    marginBottom: 10,
+  },
+  footerBrand: {
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "900",
-    marginBottom: 4,
   },
-
-  progressBannerText: {
-    color: "#71819A",
-    fontSize: 11,
-    lineHeight: 16,
-  },
-
-  bannerArrowBox: {
-    width: 37,
-    height: 37,
-    borderRadius: 13,
-    backgroundColor: "#102A48",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 10,
-  },
-
-  bannerArrow: {
-    color: "#38BDF8",
-    fontSize: 20,
-    fontWeight: "900",
-  },
-
-  footerContainer: {
-    alignItems: "center",
-    marginTop: 28,
-  },
-
-  footerLine: {
-    width: 45,
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: "#1A3154",
-    marginBottom: 12,
-  },
-
-  footer: {
-    textAlign: "center",
-    color: "#50617A",
+  footerText: {
+    color: "#A0B1A5",
     fontSize: 10,
-    fontWeight: "600",
+    marginTop: 7,
+  },
+  footerCopyright: {
+    color: "#D6B45C",
+    fontSize: 10,
+    marginTop: 9,
+  },
+  footerYear: {
+    color: "#718579",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+    marginTop: 9,
   },
 });

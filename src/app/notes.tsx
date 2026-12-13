@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { isProUser } from "../services/pro";
 import { addProgress } from "../services/progress";
 import { supabase } from "../services/supabase";
 
@@ -20,6 +21,13 @@ type Note = {
   content: string;
   createdAt: string;
 };
+
+type NoteUsage = {
+  date: string;
+  count: number;
+};
+
+const FREE_DAILY_NOTE_LIMIT = 5;
 
 async function getUserNotesKey() {
   const {
@@ -33,6 +41,14 @@ async function getUserNotesKey() {
   return `studyai_notes_${user.id}`;
 }
 
+async function getUserId() {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  return user?.id ?? "guest";
+}
+
 export default function NotesScreen() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [title, setTitle] = useState("");
@@ -40,8 +56,13 @@ export default function NotesScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEditor, setShowEditor] = useState(false);
 
+  const [isPro, setIsPro] = useState(false);
+  const [todayNoteCount, setTodayNoteCount] = useState(0);
+
   useEffect(() => {
     loadNotes();
+    loadProStatus();
+    loadNoteUsage();
   }, []);
 
   async function loadNotes() {
@@ -63,6 +84,135 @@ export default function NotesScreen() {
     }
   }
 
+  async function loadProStatus() {
+    try {
+      const status = await isProUser();
+      setIsPro(status);
+    } catch (error) {
+      console.log("Could not load Pro status:", error);
+      setIsPro(false);
+    }
+  }
+
+  async function getUsageKey() {
+    const userId = await getUserId();
+    return `studyai_notes_usage_${userId}`;
+  }
+
+  async function loadNoteUsage() {
+    try {
+      const usageKey = await getUsageKey();
+      const saved = await AsyncStorage.getItem(usageKey);
+
+      const today = new Date().toISOString().split("T")[0];
+
+      if (!saved) {
+        setTodayNoteCount(0);
+        return;
+      }
+
+      const usage: NoteUsage = JSON.parse(saved);
+
+      if (usage.date !== today) {
+        await AsyncStorage.setItem(
+          usageKey,
+          JSON.stringify({
+            date: today,
+            count: 0,
+          })
+        );
+
+        setTodayNoteCount(0);
+        return;
+      }
+
+      setTodayNoteCount(usage.count || 0);
+    } catch (error) {
+      console.log("Could not load note usage:", error);
+      setTodayNoteCount(0);
+    }
+  }
+
+  async function canCreateNote() {
+    if (isPro) {
+      return true;
+    }
+
+    await loadNoteUsage();
+
+    const usageKey = await getUsageKey();
+    const saved = await AsyncStorage.getItem(usageKey);
+
+    const today = new Date().toISOString().split("T")[0];
+
+    if (!saved) {
+      return true;
+    }
+
+    try {
+      const usage: NoteUsage = JSON.parse(saved);
+
+      if (usage.date !== today) {
+        return true;
+      }
+
+      if (usage.count >= FREE_DAILY_NOTE_LIMIT) {
+        Alert.alert(
+          "Daily Note Limit Reached",
+          "Free users can create up to 5 notes per day. Upgrade to StudyAI Pro for unlimited notes."
+        );
+
+        return false;
+      }
+
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  async function recordNoteUsage() {
+    try {
+      if (isPro) {
+        return;
+      }
+
+      const usageKey = await getUsageKey();
+
+      const today = new Date().toISOString().split("T")[0];
+
+      const saved = await AsyncStorage.getItem(usageKey);
+
+      let count = 0;
+
+      if (saved) {
+        try {
+          const usage: NoteUsage = JSON.parse(saved);
+
+          if (usage.date === today) {
+            count = usage.count || 0;
+          }
+        } catch {
+          count = 0;
+        }
+      }
+
+      const newCount = count + 1;
+
+      await AsyncStorage.setItem(
+        usageKey,
+        JSON.stringify({
+          date: today,
+          count: newCount,
+        })
+      );
+
+      setTodayNoteCount(newCount);
+    } catch (error) {
+      console.log("Could not record note usage:", error);
+    }
+  }
+
   async function saveNotes(
     updatedNotes: Note[],
     isNewNote: boolean
@@ -79,6 +229,7 @@ export default function NotesScreen() {
 
       if (isNewNote) {
         try {
+          await recordNoteUsage();
           await addProgress("note");
         } catch (error) {
           console.log(
@@ -87,6 +238,8 @@ export default function NotesScreen() {
           );
         }
       }
+
+      return true;
     } catch (error) {
       console.log("Could not save notes:", error);
 
@@ -94,10 +247,18 @@ export default function NotesScreen() {
         "Error",
         "Could not save your note."
       );
+
+      return false;
     }
   }
 
-  function openNewNote() {
+  async function openNewNote() {
+    const allowed = await canCreateNote();
+
+    if (!allowed) {
+      return;
+    }
+
     setEditingId(null);
     setTitle("");
     setContent("");
@@ -136,8 +297,21 @@ export default function NotesScreen() {
           : note
       );
 
-      await saveNotes(updatedNotes, false);
+      const saved = await saveNotes(
+        updatedNotes,
+        false
+      );
+
+      if (!saved) {
+        return;
+      }
     } else {
+      const allowed = await canCreateNote();
+
+      if (!allowed) {
+        return;
+      }
+
       const newNote: Note = {
         id: Date.now().toString(),
         title: noteTitle,
@@ -145,10 +319,14 @@ export default function NotesScreen() {
         createdAt: new Date().toISOString(),
       };
 
-      await saveNotes(
+      const saved = await saveNotes(
         [newNote, ...notes],
         true
       );
+
+      if (!saved) {
+        return;
+      }
     }
 
     setTitle("");
@@ -235,83 +413,79 @@ export default function NotesScreen() {
     }
   }
 
-  if (showEditor) {
-    return (
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={
-          Platform.OS === "ios"
-            ? "padding"
-            : undefined
-        }
-      >
-        <View style={styles.editorHeader}>
-          <TouchableOpacity
-            onPress={closeEditor}
-            style={styles.backButton}
-          >
-            <Text style={styles.backText}>
-              ← Back
-            </Text>
-          </TouchableOpacity>
-
-          <Text style={styles.editorTitle}>
-            {editingId
-              ? "Edit Note"
-              : "New Note"}
+  return showEditor ? (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={
+        Platform.OS === "ios"
+          ? "padding"
+          : undefined
+      }
+    >
+      <View style={styles.editorHeader}>
+        <TouchableOpacity
+          onPress={closeEditor}
+          style={styles.backButton}
+        >
+          <Text style={styles.backText}>
+            ← Back
           </Text>
+        </TouchableOpacity>
 
+        <Text style={styles.editorTitle}>
+          {editingId
+            ? "Edit Note"
+            : "New Note"}
+        </Text>
+
+        <TouchableOpacity
+          onPress={saveNote}
+          style={styles.saveButton}
+        >
+          <Text style={styles.saveButtonText}>
+            Save
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.editor}>
+        <TextInput
+          style={styles.titleInput}
+          placeholder="Note title"
+          placeholderTextColor="#64748B"
+          value={title}
+          onChangeText={setTitle}
+          maxLength={100}
+        />
+
+        <TextInput
+          style={styles.contentInput}
+          placeholder="Start writing your notes..."
+          placeholderTextColor="#64748B"
+          value={content}
+          onChangeText={setContent}
+          multiline
+          textAlignVertical="top"
+        />
+
+        {editingId && (
           <TouchableOpacity
-            onPress={saveNote}
-            style={styles.saveButton}
+            style={styles.deleteEditorButton}
+            onPress={() =>
+              deleteNote(editingId)
+            }
           >
-            <Text style={styles.saveButtonText}>
-              Save
+            <Text style={styles.deleteEditorText}>
+              🗑️ Delete Note
             </Text>
           </TouchableOpacity>
-        </View>
-
-        <View style={styles.editor}>
-          <TextInput
-            style={styles.titleInput}
-            placeholder="Note title"
-            placeholderTextColor="#64748B"
-            value={title}
-            onChangeText={setTitle}
-            maxLength={100}
-          />
-
-          <TextInput
-            style={styles.contentInput}
-            placeholder="Start writing your notes..."
-            placeholderTextColor="#64748B"
-            value={content}
-            onChangeText={setContent}
-            multiline
-            textAlignVertical="top"
-          />
-
-          {editingId && (
-            <TouchableOpacity
-              style={styles.deleteEditorButton}
-              onPress={() =>
-                deleteNote(editingId)
-              }
-            >
-              <Text style={styles.deleteEditorText}>
-                🗑️ Delete Note
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </KeyboardAvoidingView>
-    );
-  }
-
-  return (
+        )}
+      </View>
+    </KeyboardAvoidingView>
+  ) : (
     <View style={styles.container}>
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <Text style={styles.title}>
             📝 Study Notes
           </Text>
@@ -319,6 +493,14 @@ export default function NotesScreen() {
           <Text style={styles.subtitle}>
             Keep your important ideas in one place.
           </Text>
+
+          <View style={styles.usageBadge}>
+            <Text style={styles.usageText}>
+              {isPro
+                ? "⭐ Pro • Unlimited Notes"
+                : `Free • ${todayNoteCount}/${FREE_DAILY_NOTE_LIMIT} notes today`}
+            </Text>
+          </View>
         </View>
 
         <TouchableOpacity
@@ -417,7 +599,12 @@ const styles = StyleSheet.create({
     paddingTop: 25,
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
+  },
+
+  headerLeft: {
+    flex: 1,
+    marginRight: 15,
   },
 
   title: {
@@ -430,7 +617,24 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontSize: 14,
     marginTop: 5,
-    maxWidth: 280,
+    maxWidth: 300,
+  },
+
+  usageBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: "#111F32",
+    borderWidth: 1,
+    borderColor: "#1D334C",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 10,
+  },
+
+  usageText: {
+    color: "#38BDF8",
+    fontSize: 12,
+    fontWeight: "bold",
   },
 
   addButton: {

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -10,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { askGroq } from "../services/groq";
+import { isProUser } from "../services/pro";
 import { addProgress } from "../services/progress";
 
 type Question = {
@@ -18,6 +21,13 @@ type Question = {
   answer: number;
   explanation: string;
 };
+
+type UsageData = {
+  date: string;
+  count: number;
+};
+
+const FREE_DAILY_LIMIT = 3;
 
 export default function QuizScreen() {
   const [topic, setTopic] = useState("");
@@ -29,12 +39,159 @@ export default function QuizScreen() {
   const [finished, setFinished] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [isPro, setIsPro] = useState(false);
+  const [quizCount, setQuizCount] = useState(0);
+  const [loadingLimit, setLoadingLimit] = useState(true);
+
+  // =====================================
+  // Today's date
+  // =====================================
+
+  function getToday() {
+    return new Date().toISOString().split("T")[0];
+  }
+
+  // =====================================
+  // User-specific usage key
+  // =====================================
+
+  async function getUsageKey() {
+    const { supabase } = await import("../services/supabase");
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const userId = user?.id ?? "guest";
+
+    return `studyai_quiz_usage_${userId}`;
+  }
+
+  // =====================================
+  // Load daily quiz usage
+  // =====================================
+
+  async function loadUsage() {
+    try {
+      setLoadingLimit(true);
+
+      const proStatus = await isProUser();
+
+      setIsPro(proStatus);
+
+      if (proStatus) {
+        setQuizCount(0);
+        return;
+      }
+
+      const key = await getUsageKey();
+
+      const saved = await AsyncStorage.getItem(key);
+
+      if (!saved) {
+        setQuizCount(0);
+        return;
+      }
+
+      const usage: UsageData = JSON.parse(saved);
+
+      if (usage.date !== getToday()) {
+        await AsyncStorage.setItem(
+          key,
+          JSON.stringify({
+            date: getToday(),
+            count: 0,
+          })
+        );
+
+        setQuizCount(0);
+        return;
+      }
+
+      setQuizCount(usage.count);
+    } catch (error) {
+      console.log(
+        "Could not load quiz usage:",
+        error
+      );
+
+      setQuizCount(0);
+    } finally {
+      setLoadingLimit(false);
+    }
+  }
+
+  // =====================================
+  // Refresh when Quiz screen opens
+  // =====================================
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUsage();
+    }, [])
+  );
+
+  // =====================================
+  // Record successful completed quiz
+  // =====================================
+
+  async function recordQuizUsage() {
+    try {
+      if (isPro) {
+        return;
+      }
+
+      const key = await getUsageKey();
+
+      const newCount = quizCount + 1;
+
+      const usage: UsageData = {
+        date: getToday(),
+        count: newCount,
+      };
+
+      await AsyncStorage.setItem(
+        key,
+        JSON.stringify(usage)
+      );
+
+      setQuizCount(newCount);
+
+      console.log(
+        "✅ Quiz usage saved:",
+        newCount
+      );
+    } catch (error) {
+      console.log(
+        "Could not save quiz usage:",
+        error
+      );
+    }
+  }
+
+  // =====================================
+  // Generate Quiz
+  // =====================================
+
   async function generateQuiz() {
     if (!topic.trim()) {
       Alert.alert(
         "Enter a topic",
         "Please enter a topic first."
       );
+      return;
+    }
+
+    // =====================================
+    // Check Free Daily Limit
+    // =====================================
+
+    if (!isPro && quizCount >= FREE_DAILY_LIMIT) {
+      Alert.alert(
+        "Daily Quiz Limit Reached",
+        "Free users can create up to 3 quizzes per day. Upgrade to StudyAI Pro for unlimited quizzes."
+      );
+
       return;
     }
 
@@ -112,36 +269,43 @@ Rules:
           );
         })
         .slice(0, 10)
-        .map((item: Question, questionIndex: number) => {
-          const correctAnswer = item.options[item.answer];
+        .map(
+          (
+            item: Question,
+            questionIndex: number
+          ) => {
+            const correctAnswer =
+              item.options[item.answer];
 
-          const wrongAnswers = item.options.filter(
-            (_, index) => index !== item.answer
-          );
+            const wrongAnswers =
+              item.options.filter(
+                (_, index) =>
+                  index !== item.answer
+              );
 
-          // Spread correct answers across A, B, C and D.
-          // Question 1 = A
-          // Question 2 = B
-          // Question 3 = C
-          // Question 4 = D
-          // Then repeat.
-          const correctPosition = questionIndex % 4;
+            // Spread correct answers across
+            // A, B, C and D.
+            const correctPosition =
+              questionIndex % 4;
 
-          const newOptions = [...wrongAnswers];
+            const newOptions = [
+              ...wrongAnswers,
+            ];
 
-          newOptions.splice(
-            correctPosition,
-            0,
-            correctAnswer
-          );
+            newOptions.splice(
+              correctPosition,
+              0,
+              correctAnswer
+            );
 
-          return {
-            question: item.question,
-            options: newOptions,
-            answer: correctPosition,
-            explanation: item.explanation,
-          };
-        });
+            return {
+              question: item.question,
+              options: newOptions,
+              answer: correctPosition,
+              explanation: item.explanation,
+            };
+          }
+        );
 
       if (validQuestions.length !== 10) {
         throw new Error(
@@ -165,11 +329,19 @@ Rules:
     }
   }
 
+  // =====================================
+  // Choose Answer
+  // =====================================
+
   function chooseAnswer(index: number) {
     if (submitted) return;
 
     setSelected(index);
   }
+
+  // =====================================
+  // Submit Answer
+  // =====================================
 
   function submitAnswer() {
     if (selected === null) return;
@@ -177,15 +349,27 @@ Rules:
     setSubmitted(true);
 
     if (selected === questions[current].answer) {
-      setScore((previous) => previous + 1);
+      setScore(
+        (previous) => previous + 1
+      );
     }
   }
 
+  // =====================================
+  // Save Quiz Progress
+  // =====================================
+
   async function saveQuizProgress() {
     try {
+      // Count the quiz for the Pro/free limit
+      await recordQuizUsage();
+
+      // Save activity to Progress
       await addProgress("quiz");
 
-      console.log("Quiz progress saved.");
+      console.log(
+        "✅ Quiz progress saved."
+      );
     } catch (error) {
       console.log(
         "Could not save quiz progress:",
@@ -193,6 +377,10 @@ Rules:
       );
     }
   }
+
+  // =====================================
+  // Next Question
+  // =====================================
 
   async function nextQuestion() {
     if (current + 1 >= questions.length) {
@@ -210,6 +398,10 @@ Rules:
     setSubmitted(false);
   }
 
+  // =====================================
+  // Reset Quiz
+  // =====================================
+
   function resetQuiz() {
     setTopic("");
     setQuestions([]);
@@ -219,6 +411,10 @@ Rules:
     setScore(0);
     setFinished(false);
   }
+
+  // =====================================
+  // Loading Screen
+  // =====================================
 
   if (loading) {
     return (
@@ -242,6 +438,10 @@ Rules:
       </View>
     );
   }
+
+  // =====================================
+  // Finished Screen
+  // =====================================
 
   if (finished) {
     return (
@@ -282,13 +482,19 @@ Rules:
     );
   }
 
+  // =====================================
+  // Quiz Questions
+  // =====================================
+
   if (questions.length > 0) {
     const question = questions[current];
 
     return (
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.quizContent}
+        contentContainerStyle={
+          styles.quizContent
+        }
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>
@@ -419,10 +625,21 @@ Rules:
     );
   }
 
+  // =====================================
+  // Start Screen
+  // =====================================
+
+  const remainingQuizzes = Math.max(
+    FREE_DAILY_LIMIT - quizCount,
+    0
+  );
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.startContent}
+      contentContainerStyle={
+        styles.startContent
+      }
       showsVerticalScrollIndicator={false}
     >
       <Text style={styles.bigEmoji}>
@@ -436,6 +653,43 @@ Rules:
       <Text style={styles.subtitle}>
         Test your knowledge with StudyAI
       </Text>
+
+      {/* =====================================
+          Pro / Free Usage Banner
+      ===================================== */}
+
+      {!loadingLimit && (
+        <View
+          style={[
+            styles.limitCard,
+            isPro && styles.proLimitCard,
+          ]}
+        >
+          {isPro ? (
+            <>
+              <Text style={styles.limitTitle}>
+                ⭐ StudyAI Pro
+              </Text>
+
+              <Text style={styles.limitText}>
+                Unlimited AI quizzes
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.limitTitle}>
+                🧠 Free AI Quizzes
+              </Text>
+
+              <Text style={styles.limitText}>
+                {remainingQuizzes} of{" "}
+                {FREE_DAILY_LIMIT} quizzes
+                remaining today
+              </Text>
+            </>
+          )}
+        </View>
+      )}
 
       <TextInput
         style={styles.input}
@@ -525,7 +779,40 @@ const styles = StyleSheet.create({
     color: "#94A3B8",
     fontSize: 17,
     textAlign: "center",
-    marginBottom: 30,
+    marginBottom: 20,
+  },
+
+  // =====================================
+  // Usage Card
+  // =====================================
+
+  limitCard: {
+    backgroundColor: "#172554",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: "#2563EB",
+  },
+
+  proLimitCard: {
+    backgroundColor: "#1E1B4B",
+    borderColor: "#8B5CF6",
+  },
+
+  limitTitle: {
+    color: "#38BDF8",
+    fontSize: 16,
+    fontWeight: "900",
+    marginBottom: 5,
+    textAlign: "center",
+  },
+
+  limitText: {
+    color: "#CBD5E1",
+    fontSize: 14,
+    fontWeight: "600",
+    textAlign: "center",
   },
 
   input: {

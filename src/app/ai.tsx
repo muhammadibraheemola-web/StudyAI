@@ -15,18 +15,24 @@ import Header from "../components/Header";
 import MessageInput from "../components/MessageInput";
 import TypingBubble from "../components/TypingBubble";
 import { askGroq } from "../services/groq";
+import { isProUser } from "../services/pro";
+import { supabase } from "../services/supabase";
 
 type Message = {
   text: string;
   sender: "user" | "ai";
 };
 
-const STORAGE_KEY = "studyai_chat";
-
 const DEFAULT_MESSAGE: Message = {
   text: "Hello! I'm StudyAI. 👋\n\nAsk me anything about your studies!",
   sender: "ai",
 };
+
+const FREE_DAILY_LIMIT = 10;
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export default function AI() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -34,14 +40,15 @@ export default function AI() {
   const [typing, setTyping] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
+  const [pro, setPro] = useState(false);
+  const [questionsToday, setQuestionsToday] = useState(0);
+
   const scrollViewRef = useRef<ScrollView>(null);
 
-  // Load saved chat
   useEffect(() => {
-    loadMessages();
+    loadAI();
   }, []);
 
-  // Save chat and scroll to bottom
   useEffect(() => {
     if (!loaded) return;
 
@@ -54,11 +61,25 @@ export default function AI() {
     }, 100);
   }, [messages, typing, loaded]);
 
-  async function loadMessages() {
+  async function getUserStorageId() {
     try {
-      const saved = await AsyncStorage.getItem(
-        STORAGE_KEY
-      );
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      return user?.id ?? "guest";
+    } catch {
+      return "guest";
+    }
+  }
+
+  async function loadAI() {
+    try {
+      const userId = await getUserStorageId();
+
+      const chatKey = `studyai_chat_${userId}`;
+
+      const saved = await AsyncStorage.getItem(chatKey);
 
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -71,8 +92,28 @@ export default function AI() {
       } else {
         setMessages([DEFAULT_MESSAGE]);
       }
+
+      const proStatus = await isProUser();
+      setPro(proStatus);
+
+      if (!proStatus) {
+        const usageKey = `studyai_ai_usage_${userId}`;
+
+        const savedUsage = await AsyncStorage.getItem(usageKey);
+
+        if (savedUsage) {
+          const usage = JSON.parse(savedUsage);
+
+          if (usage.date === getTodayKey()) {
+            setQuestionsToday(usage.count || 0);
+          } else {
+            await AsyncStorage.removeItem(usageKey);
+            setQuestionsToday(0);
+          }
+        }
+      }
     } catch (error) {
-      console.log("Chat loading error:", error);
+      console.log("AI loading error:", error);
       setMessages([DEFAULT_MESSAGE]);
     } finally {
       setLoaded(true);
@@ -81,8 +122,12 @@ export default function AI() {
 
   async function saveMessages() {
     try {
+      const userId = await getUserStorageId();
+
+      const chatKey = `studyai_chat_${userId}`;
+
       await AsyncStorage.setItem(
-        STORAGE_KEY,
+        chatKey,
         JSON.stringify(messages)
       );
     } catch (error) {
@@ -90,9 +135,63 @@ export default function AI() {
     }
   }
 
+  async function getUsage() {
+    try {
+      const userId = await getUserStorageId();
+
+      const usageKey = `studyai_ai_usage_${userId}`;
+
+      const savedUsage = await AsyncStorage.getItem(usageKey);
+
+      if (!savedUsage) {
+        return 0;
+      }
+
+      const usage = JSON.parse(savedUsage);
+
+      if (usage.date !== getTodayKey()) {
+        await AsyncStorage.removeItem(usageKey);
+        return 0;
+      }
+
+      return usage.count || 0;
+    } catch (error) {
+      console.log("AI usage loading error:", error);
+      return 0;
+    }
+  }
+
+  async function addUsage() {
+    try {
+      const userId = await getUserStorageId();
+
+      const usageKey = `studyai_ai_usage_${userId}`;
+
+      const currentCount = await getUsage();
+
+      const newCount = currentCount + 1;
+
+      await AsyncStorage.setItem(
+        usageKey,
+        JSON.stringify({
+          date: getTodayKey(),
+          count: newCount,
+        })
+      );
+
+      setQuestionsToday(newCount);
+    } catch (error) {
+      console.log("AI usage saving error:", error);
+    }
+  }
+
   async function doClearChat() {
     try {
-      await AsyncStorage.removeItem(STORAGE_KEY);
+      const userId = await getUserStorageId();
+
+      const chatKey = `studyai_chat_${userId}`;
+
+      await AsyncStorage.removeItem(chatKey);
 
       setMessages([DEFAULT_MESSAGE]);
     } catch (error) {
@@ -139,7 +238,27 @@ export default function AI() {
       return;
     }
 
-    // Add user's message immediately
+    // Check the Free daily limit.
+    if (!pro) {
+      const currentUsage = await getUsage();
+
+      if (currentUsage >= FREE_DAILY_LIMIT) {
+        Alert.alert(
+          "Daily AI Limit Reached",
+          "You've used all 10 free AI questions for today. Your limit will reset tomorrow.",
+          [
+            {
+              text: "OK",
+            },
+          ]
+        );
+
+        return;
+      }
+
+      setQuestionsToday(currentUsage);
+    }
+
     const userMessage: Message = {
       text: currentQuestion,
       sender: "user",
@@ -167,6 +286,11 @@ export default function AI() {
         ...previous,
         aiMessage,
       ]);
+
+      // Only count successful AI responses.
+      if (!pro) {
+        await addUsage();
+      }
     } catch (error) {
       console.log("AI error:", error);
 
@@ -174,7 +298,7 @@ export default function AI() {
         ...previous,
         {
           text:
-            "Sorry, I couldn't connect to StudyAI right now. Please check that your backend server is running.",
+            "Sorry, I couldn't connect to StudyAI right now. Please try again.",
           sender: "ai",
         },
       ]);
@@ -183,9 +307,31 @@ export default function AI() {
     }
   }
 
+  const remaining = Math.max(
+    FREE_DAILY_LIMIT - questionsToday,
+    0
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <Header onClear={clearChat} />
+
+      {!pro && (
+        <View style={styles.limitBar}>
+          <Text style={styles.limitText}>
+            ⭐ Free AI: {remaining} question
+            {remaining === 1 ? "" : "s"} remaining today
+          </Text>
+        </View>
+      )}
+
+      {pro && (
+        <View style={styles.proBar}>
+          <Text style={styles.proText}>
+            ⭐ StudyAI Pro • Unlimited AI
+          </Text>
+        </View>
+      )}
 
       <ScrollView
         ref={scrollViewRef}
@@ -224,6 +370,36 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#0F172A",
+  },
+
+  limitBar: {
+    paddingVertical: 8,
+    paddingHorizontal: 15,
+    backgroundColor: "#172554",
+    borderBottomWidth: 1,
+    borderBottomColor: "#1E3A8A",
+  },
+
+  limitText: {
+    color: "#BFDBFE",
+    fontSize: 12,
+    textAlign: "center",
+    fontWeight: "600",
+  },
+
+  proBar: {
+    paddingVertical: 8,
+    paddingHorizontal: 15,
+    backgroundColor: "#422006",
+    borderBottomWidth: 1,
+    borderBottomColor: "#854D0E",
+  },
+
+  proText: {
+    color: "#FDE68A",
+    fontSize: 12,
+    textAlign: "center",
+    fontWeight: "700",
   },
 
   chat: {

@@ -16,6 +16,7 @@
     "android": {
       "package": "com.studyai.app"
     },
+    
     "web": {
       "bundler": "metro"
     },

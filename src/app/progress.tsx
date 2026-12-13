@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { getProgress } from "../services/progress";
@@ -36,10 +37,7 @@ export default function ProgressScreen() {
       setHomeworkCount(progress.homeworkCount);
       setActivityCount(progress.activityCount);
     } catch (error) {
-      console.log(
-        "Could not load progress:",
-        error
-      );
+      console.log("Could not load progress:", error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -87,9 +85,7 @@ export default function ProgressScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <Text style={styles.loadingEmoji}>
-          📊
-        </Text>
+        <Text style={styles.loadingEmoji}>📊</Text>
 
         <ActivityIndicator
           size="large"
@@ -127,9 +123,7 @@ export default function ProgressScreen() {
       </Text>
 
       <View style={styles.totalCard}>
-        <Text style={styles.totalEmoji}>
-          🚀
-        </Text>
+        <Text style={styles.totalEmoji}>🚀</Text>
 
         <Text style={styles.totalLabel}>
           Total Study Activities
@@ -161,9 +155,7 @@ export default function ProgressScreen() {
                 {stat.title}
               </Text>
 
-              <Text
-                style={styles.statDescription}
-              >
+              <Text style={styles.statDescription}>
                 {stat.description}
               </Text>
             </View>
@@ -173,6 +165,63 @@ export default function ProgressScreen() {
             </Text>
           </View>
         ))}
+      </View>
+
+      {/* PRO SECTION */}
+      <View style={styles.proCard}>
+        <View style={styles.proBadge}>
+          <Text style={styles.proBadgeText}>
+            ⭐ STUDYAI PRO
+          </Text>
+        </View>
+
+        <Text style={styles.proTitle}>
+          Unlock Advanced Progress
+        </Text>
+
+        <Text style={styles.proText}>
+          Get deeper insights into your learning
+          and see how your study habits improve
+          over time.
+        </Text>
+
+        <View style={styles.proFeature}>
+          <Text style={styles.check}>✓</Text>
+          <Text style={styles.featureText}>
+            Detailed learning insights
+          </Text>
+        </View>
+
+        <View style={styles.proFeature}>
+          <Text style={styles.check}>✓</Text>
+          <Text style={styles.featureText}>
+            Study activity history
+          </Text>
+        </View>
+
+        <View style={styles.proFeature}>
+          <Text style={styles.check}>✓</Text>
+          <Text style={styles.featureText}>
+            Advanced progress statistics
+          </Text>
+        </View>
+
+        <View style={styles.proFeature}>
+          <Text style={styles.check}>✓</Text>
+          <Text style={styles.featureText}>
+            Future Pro learning tools
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.proButton}
+          activeOpacity={0.85}
+          onPress={() => router.push("/pro")}
+        >
+          <Text style={styles.proButtonText}>
+            ⭐ View StudyAI Pro
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.motivationCard}>
@@ -201,7 +250,7 @@ export default function ProgressScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#050B18",
   },
 
   content: {
@@ -211,7 +260,7 @@ const styles = StyleSheet.create({
 
   loadingContainer: {
     flex: 1,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#050B18",
     justifyContent: "center",
     alignItems: "center",
     padding: 25,
@@ -334,6 +383,77 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "bold",
     marginLeft: 10,
+  },
+
+  proCard: {
+    backgroundColor: "#111827",
+    borderRadius: 22,
+    padding: 22,
+    marginTop: 22,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+
+  proBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: "#172554",
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginBottom: 14,
+  },
+
+  proBadgeText: {
+    color: "#38BDF8",
+    fontSize: 12,
+    fontWeight: "bold",
+  },
+
+  proTitle: {
+    color: "white",
+    fontSize: 22,
+    fontWeight: "bold",
+    marginBottom: 8,
+  },
+
+  proText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: 15,
+  },
+
+  proFeature: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+
+  check: {
+    color: "#38BDF8",
+    fontSize: 18,
+    fontWeight: "bold",
+    width: 28,
+  },
+
+  featureText: {
+    color: "#CBD5E1",
+    fontSize: 14,
+    flex: 1,
+  },
+
+  proButton: {
+    backgroundColor: "#2563EB",
+    borderRadius: 15,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginTop: 10,
+  },
+
+  proButtonText: {
+    color: "white",
+    fontSize: 15,
+    fontWeight: "bold",
   },
 
   motivationCard: {

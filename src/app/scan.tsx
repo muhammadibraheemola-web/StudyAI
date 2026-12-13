@@ -1,5 +1,7 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,13 +13,156 @@ import {
   View,
 } from "react-native";
 import { askHomework } from "../services/groq";
+import { isProUser } from "../services/pro";
 import { addProgress } from "../services/progress";
+import { supabase } from "../services/supabase";
+
+const FREE_DAILY_LIMIT = 3;
+
+type UsageData = {
+  date: string;
+  count: number;
+};
 
 export default function ScanScreen() {
   const [image, setImage] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [counted, setCounted] = useState(false);
+
+  const [isPro, setIsPro] = useState(false);
+  const [scanCount, setScanCount] = useState(0);
+  const [loadingLimit, setLoadingLimit] = useState(true);
+
+  // =====================================
+  // Get current user's storage key
+  // =====================================
+
+  async function getUsageKey() {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const userId = user?.id ?? "guest";
+
+    return `studyai_homework_usage_${userId}`;
+  }
+
+  // =====================================
+  // Get today's date
+  // =====================================
+
+  function getToday() {
+    return new Date().toISOString().split("T")[0];
+  }
+
+  // =====================================
+  // Load Homework Scanner usage
+  // =====================================
+
+  async function loadUsage() {
+    try {
+      setLoadingLimit(true);
+
+      const proStatus = await isProUser();
+
+      setIsPro(proStatus);
+
+      if (proStatus) {
+        setScanCount(0);
+        return;
+      }
+
+      const key = await getUsageKey();
+
+      const saved = await AsyncStorage.getItem(key);
+
+      if (!saved) {
+        setScanCount(0);
+        return;
+      }
+
+      const usage: UsageData = JSON.parse(saved);
+
+      // New day → reset
+      if (usage.date !== getToday()) {
+        await AsyncStorage.setItem(
+          key,
+          JSON.stringify({
+            date: getToday(),
+            count: 0,
+          })
+        );
+
+        setScanCount(0);
+        return;
+      }
+
+      setScanCount(usage.count);
+    } catch (error) {
+      console.log(
+        "Could not load homework usage:",
+        error
+      );
+
+      setScanCount(0);
+    } finally {
+      setLoadingLimit(false);
+    }
+  }
+
+  // =====================================
+  // Load whenever screen opens
+  // =====================================
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUsage();
+    }, [])
+  );
+
+  // =====================================
+  // Record successful scan
+  // =====================================
+
+  async function recordScan() {
+    try {
+      // Pro users don't need usage tracking
+      if (isPro) {
+        return;
+      }
+
+      const key = await getUsageKey();
+
+      const newCount = scanCount + 1;
+
+      const usage: UsageData = {
+        date: getToday(),
+        count: newCount,
+      };
+
+      await AsyncStorage.setItem(
+        key,
+        JSON.stringify(usage)
+      );
+
+      setScanCount(newCount);
+
+      console.log(
+        "✅ Homework scan usage saved:",
+        newCount
+      );
+    } catch (error) {
+      console.log(
+        "Could not save homework usage:",
+        error
+      );
+    }
+  }
+
+  // =====================================
+  // Pick Image
+  // =====================================
 
   async function pickImage() {
     try {
@@ -46,6 +191,10 @@ export default function ScanScreen() {
     }
   }
 
+  // =====================================
+  // Solve Homework
+  // =====================================
+
   async function solveHomework() {
     if (!image) {
       Alert.alert(
@@ -55,10 +204,27 @@ export default function ScanScreen() {
       return;
     }
 
+    // =====================================
+    // Check Free Limit
+    // =====================================
+
+    if (!isPro && scanCount >= FREE_DAILY_LIMIT) {
+      Alert.alert(
+        "Daily Limit Reached",
+        "Free users can scan up to 3 homework images per day. Upgrade to StudyAI Pro for unlimited homework scans."
+      );
+
+      return;
+    }
+
     setLoading(true);
     setAnswer("");
 
     try {
+      // =====================================
+      // Ask AI
+      // =====================================
+
       const response = await askHomework(image);
 
       if (!response || response.trim() === "") {
@@ -67,19 +233,26 @@ export default function ScanScreen() {
         );
       }
 
+      // =====================================
+      // AI succeeded
+      // =====================================
+
       setAnswer(response);
 
-      // Save homework activity to Supabase.
-      // This is separate so a progress error
-      // does not break the homework answer.
+      // =====================================
+      // Count successful scan
+      // =====================================
+
       if (!counted) {
         try {
+          await recordScan();
+
           await addProgress("homework");
 
           setCounted(true);
 
           console.log(
-            "Homework progress saved."
+            "✅ Homework activity saved."
           );
         } catch (error) {
           console.log(
@@ -94,6 +267,9 @@ export default function ScanScreen() {
         error
       );
 
+      // IMPORTANT:
+      // Failed scans are NOT counted.
+
       Alert.alert(
         "Homework Error",
         "StudyAI could not analyze this homework. Please try again."
@@ -103,11 +279,24 @@ export default function ScanScreen() {
     }
   }
 
+  // =====================================
+  // Clear Homework
+  // =====================================
+
   function clearHomework() {
     setImage(null);
     setAnswer("");
     setCounted(false);
   }
+
+  // =====================================
+  // Remaining scans
+  // =====================================
+
+  const remainingScans = Math.max(
+    FREE_DAILY_LIMIT - scanCount,
+    0
+  );
 
   return (
     <ScrollView
@@ -123,6 +312,46 @@ export default function ScanScreen() {
         Take a photo or choose a homework image and let
         StudyAI help you understand it.
       </Text>
+
+      {/* =====================================
+          Pro / Free Usage Banner
+      ===================================== */}
+
+      {!loadingLimit && (
+        <View
+          style={[
+            styles.limitCard,
+            isPro && styles.proLimitCard,
+          ]}
+        >
+          {isPro ? (
+            <>
+              <Text style={styles.limitTitle}>
+                ⭐ StudyAI Pro
+              </Text>
+
+              <Text style={styles.limitText}>
+                Unlimited homework scans
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.limitTitle}>
+                📷 Free Homework Scans
+              </Text>
+
+              <Text style={styles.limitText}>
+                {remainingScans} of {FREE_DAILY_LIMIT}{" "}
+                scans remaining today
+              </Text>
+            </>
+          )}
+        </View>
+      )}
+
+      {/* =====================================
+          Choose Image
+      ===================================== */}
 
       {!image ? (
         <TouchableOpacity
@@ -195,6 +424,10 @@ export default function ScanScreen() {
         </>
       )}
 
+      {/* =====================================
+          Answer
+      ===================================== */}
+
       {answer ? (
         <View style={styles.answerCard}>
           <Text style={styles.answerTitle}>
@@ -230,6 +463,10 @@ export default function ScanScreen() {
         </View>
       ) : null}
 
+      {/* =====================================
+          Tip
+      ===================================== */}
+
       <View style={styles.tipCard}>
         <Text style={styles.tipTitle}>
           💡 Study Tip
@@ -244,6 +481,10 @@ export default function ScanScreen() {
     </ScrollView>
   );
 }
+
+// =====================================
+// Styles
+// =====================================
 
 const styles = StyleSheet.create({
   container: {
@@ -268,7 +509,38 @@ const styles = StyleSheet.create({
     color: "#CBD5E1",
     fontSize: 15,
     lineHeight: 22,
-    marginBottom: 25,
+    marginBottom: 18,
+  },
+
+  // =====================================
+  // Usage Card
+  // =====================================
+
+  limitCard: {
+    backgroundColor: "#172554",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: "#2563EB",
+  },
+
+  proLimitCard: {
+    backgroundColor: "#1E1B4B",
+    borderColor: "#8B5CF6",
+  },
+
+  limitTitle: {
+    color: "#38BDF8",
+    fontSize: 16,
+    fontWeight: "900",
+    marginBottom: 5,
+  },
+
+  limitText: {
+    color: "#CBD5E1",
+    fontSize: 14,
+    fontWeight: "600",
   },
 
   chooseButton: {
