@@ -176,6 +176,7 @@ export default function HomeScreen() {
             color="#183D75"
             route="/notes"
           />
+
           <ToolCard
             emoji="🧠"
             title="Quiz Me"
@@ -183,6 +184,7 @@ export default function HomeScreen() {
             color="#44317C"
             route="/quiz"
           />
+
           <ToolCard
             emoji="🃏"
             title="Flashcards"
@@ -190,6 +192,7 @@ export default function HomeScreen() {
             color="#73502E"
             route="/flashcards"
           />
+
           <ToolCard
             emoji="📷"
             title="Homework"
@@ -197,6 +200,15 @@ export default function HomeScreen() {
             color="#176080"
             route="/scan"
           />
+
+          <ToolCard
+            emoji="💡"
+            title="AI Study Explainer"
+            description="Understand difficult topics step by step"
+            color="#2456A5"
+            route="/explainer"
+          />
+
           <ToolCard
             emoji="🧮"
             title="Calculator"
@@ -204,6 +216,7 @@ export default function HomeScreen() {
             color="#285B86"
             route="/calculator"
           />
+
           <ToolCard
             emoji="📊"
             title="Progress"
@@ -211,6 +224,7 @@ export default function HomeScreen() {
             color="#225A79"
             route="/progress"
           />
+
           <ToolCard
             emoji="⏱️"
             title="Focus Timer"
@@ -218,6 +232,7 @@ export default function HomeScreen() {
             color="#286B70"
             route="/timer"
           />
+
           <ToolCard
             emoji="📅"
             title="Study Planner"
